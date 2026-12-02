@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /settings
+Disallow: /chat
+Disallow: /matches
+Disallow: /likes
+Disallow: /discover
+Disallow: /onboarding
+Disallow: /upgrade

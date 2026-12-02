@@ -1,0 +1,75 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --sunset-background: #FFF7F0;
+  --sunset-surface: #FFFFFF;
+  --sunset-surface-muted: #FDF0E6;
+  --sunset-primary: #FF4D6D;
+  --sunset-primary-hover: #E83B5B;
+  --sunset-secondary: #FFB86B;
+  --sunset-accent: #7C5CFF;
+  --sunset-foreground: #2B1B2E;
+  --sunset-muted: #6E5872;
+  --sunset-border: rgba(43, 27, 46, 0.10);
+}
+
+.dark {
+  --sunset-background: #1A1020;
+  --sunset-surface: #251630;
+  --sunset-surface-muted: #311E3F;
+  --sunset-primary: #FF4D6D;
+  --sunset-primary-hover: #FF6480;
+  --sunset-secondary: #FFB86B;
+  --sunset-accent: #7C5CFF;
+  --sunset-foreground: #FBEFF3;
+  --sunset-muted: #C2A8C4;
+  --sunset-border: rgba(251, 239, 243, 0.12);
+}
+
+@theme inline {
+  --color-background: var(--sunset-background);
+  --color-surface: var(--sunset-surface);
+  --color-surface-muted: var(--sunset-surface-muted);
+  --color-primary: var(--sunset-primary);
+  --color-primary-hover: var(--sunset-primary-hover);
+  --color-secondary: var(--sunset-secondary);
+  --color-accent: var(--sunset-accent);
+  --color-foreground: var(--sunset-foreground);
+  --color-muted: var(--sunset-muted);
+  --color-border: var(--sunset-border);
+
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--sunset-background);
+    color: var(--sunset-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--sunset-background);
+    color: var(--sunset-foreground);
+    min-height: 100dvh;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
