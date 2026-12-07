@@ -1,4 +1,4 @@
-import 'dotenv/config';
+﻿import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -9,7 +9,6 @@ import Stripe from 'stripe';
 import { createServer as createViteServer } from 'vite';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
-import { renderAvatarSvg } from './server/avatarSvg';
 import { RomioEngine } from './server/engine';
 import {
   checkSupabaseReady,
@@ -24,11 +23,10 @@ import {
   getSupabaseMessages,
   getSupabaseOwnProfile,
   performSupabaseSwipe,
-  resetSupabaseDemoSwipes,
+  resetSkippedSupabaseProfiles,
   sendSupabaseMessage,
   updateSupabaseProfile,
 } from './server/supabaseAdapter';
-import { runSupabaseSeed } from './scripts/seed';
 import {
   changePasswordSchema,
   onboardingSchema,
@@ -73,7 +71,6 @@ const clerkClient = CLERK_ENABLED
 
 const SUPABASE_ENV = getSupabaseEnv();
 let supabaseSchemaReady = false;
-let supabaseSeedAttempted = false;
 
 function isSupabaseActive(): boolean {
   return Boolean(CLERK_ENABLED && SUPABASE_ENV && supabaseSchemaReady);
@@ -86,14 +83,6 @@ async function refreshSupabaseReadiness(): Promise<{ ready: boolean; error: stri
   }
   const status = await checkSupabaseReady();
   supabaseSchemaReady = status.ready;
-  if (status.ready && !status.hasDemoProfiles && !supabaseSeedAttempted) {
-    supabaseSeedAttempted = true;
-    try {
-      await runSupabaseSeed();
-    } catch (err) {
-      console.error('Supabase auto-seed warning:', err);
-    }
-  }
   return { ready: status.ready, error: status.error };
 }
 
@@ -105,7 +94,7 @@ if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
-const engine = new RomioEngine({ dbFilePath: DB_FILE, seedDemo: true });
+const engine = new RomioEngine({ dbFilePath: DB_FILE });
 
 const STRIPE_PUBLISHABLE_KEY =
   process.env.VITE_STRIPE_PUBLISHABLE_KEY ||
@@ -571,15 +560,6 @@ async function startServer() {
     });
   });
 
-  // Local illustrated SVG fallback endpoint
-  app.get('/api/avatar/:seed', (req: Request, res: Response) => {
-    const seed = String(req.params.seed || 'default').slice(0, 80);
-    const svg = renderAvatarSvg(seed);
-    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-    res.send(svg);
-  });
-
   // Safe uploaded photo serving (strict path confinement)
   app.get('/api/uploads/:userId/:filename', (req: Request, res: Response) => {
     const safeUserId = String(req.params.userId).replace(/[^a-zA-Z0-9_-]/g, '');
@@ -618,7 +598,7 @@ async function startServer() {
       const raw = err instanceof Error ? err.message : 'Unable to sync Clerk user.';
       const friendly =
         raw.toLowerCase().includes('jwt') || raw.toLowerCase().includes('jws') || raw.toLowerCase().includes('row-level security')
-          ? 'Supabase rejected the Clerk session token. Make sure Clerk is enabled under Supabase → Authentication → Sign In / Providers → Third-Party Auth.'
+          ? 'Supabase rejected the Clerk session token. Make sure Clerk is enabled under Supabase â†’ Authentication â†’ Sign In / Providers â†’ Third-Party Auth.'
           : raw;
       res.status(500).json({ error: friendly });
     }
@@ -892,6 +872,20 @@ async function startServer() {
     res.status(201).json({ url: `/api/uploads/${safeUserId}/${filename}` });
   });
 
+  app.post('/api/deck/reset-skipped', requireAuth, async (req: AuthedRequest, res: Response) => {
+    try {
+      if (isSupabaseActive() && req.clerkToken) {
+        const removed = await resetSkippedSupabaseProfiles(req.userId!);
+        res.json({ ok: true, removed });
+        return;
+      }
+      const removed = engine.resetSkippedProfiles(req.userId!);
+      res.json({ ok: true, removed });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to reset skipped profiles.' });
+    }
+  });
+
   app.delete('/api/account', requireAuth, async (req: AuthedRequest, res: Response) => {
     const userId = req.userId!;
 
@@ -940,25 +934,6 @@ async function startServer() {
       return;
     }
     const profiles = engine.getDeck(req.userId!, limit);
-    res.json({ profiles });
-  });
-
-  app.post('/api/deck/reset-demo', requireAuth, async (req: AuthedRequest, res: Response) => {
-    if (isSupabaseActive() && req.clerkToken) {
-      try {
-        await resetSupabaseDemoSwipes(req.userId!);
-        const supabase = createClerkSupabaseClient(req.clerkToken);
-        const profiles = await getSupabaseDeck(supabase, 20);
-        res.json({ profiles });
-        return;
-      } catch (err) {
-        res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to reset deck' });
-        return;
-      }
-    }
-    engine.resetDemoDeck(req.userId!);
-    engine.seedIncomingDemoLikes(req.userId!);
-    const profiles = engine.getDeck(req.userId!, 20);
     res.json({ profiles });
   });
 
@@ -1046,7 +1021,7 @@ async function startServer() {
 
   app.post('/api/swipe', requireAuth, async (req: AuthedRequest, res: Response) => {
     if (!checkRateLimit(`swipe:${req.userId}`, 90, 60_000)) {
-      res.status(429).json({ error: 'Slow down a little — take a moment to read each profile.' });
+      res.status(429).json({ error: 'Slow down a little â€” take a moment to read each profile.' });
       return;
     }
     const parsed = performSwipeSchema.safeParse(req.body);
@@ -1382,7 +1357,7 @@ async function startServer() {
                 unit_amount: 499,
                 product_data: {
                   name: '5 Super Likes Pack',
-                  description: 'Stand out at the top of someone’s Likes queue.',
+                  description: 'Stand out at the top of someoneâ€™s Likes queue.',
                 },
               },
               quantity: 1,

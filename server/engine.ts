@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+﻿import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -20,8 +20,6 @@ import {
   type PublicDeckProfile,
   type SwipeAction,
 } from '../src/shared/domain';
-import { buildDemoSeeds } from '../scripts/seed';
-
 export interface StoredUserAuth {
   id: string;
   email: string;
@@ -108,7 +106,7 @@ export class RomioEngine {
   private state: DatabaseState;
   private dbFilePath: string | null;
 
-  constructor(options?: { dbFilePath?: string | null; seedDemo?: boolean }) {
+  constructor(options?: { dbFilePath?: string | null }) {
     this.dbFilePath = options?.dbFilePath ?? null;
     this.state = {
       users: {},
@@ -136,178 +134,8 @@ export class RomioEngine {
           stripeEvents: parsed.stripeEvents ?? {},
         };
       } catch {
-        // Fallback to fresh seed if corrupted
+        // Ignore unreadable state and start empty
       }
-    }
-
-    if (options?.seedDemo !== false && Object.keys(this.state.profiles).length === 0) {
-      this.seedInitialData();
-    } else if (options?.seedDemo !== false) {
-      this.upgradeLegacyDemoPhotos();
-    }
-  }
-
-  private upgradeLegacyDemoPhotos(): void {
-    const seeds = buildDemoSeeds();
-    let changed = false;
-    for (const seed of seeds) {
-      const existing = this.state.profiles[seed.id];
-      if (!existing) continue;
-      const needsUpgrade = existing.photos.some(
-        (p) => p.url.startsWith('/api/avatar/') || p.url.includes('demo_portrait_')
-      );
-      if (needsUpgrade) {
-        existing.photos = seed.photos.map((url, idx) => ({
-          id: `${seed.id}_photo_${idx}`,
-          profileId: seed.id,
-          url,
-          position: idx,
-        }));
-        changed = true;
-      }
-    }
-    const demoUser = this.state.profiles['user_demo_alex'];
-    if (
-      demoUser &&
-      demoUser.photos.some((p) => p.url.startsWith('/api/avatar/') || p.url.includes('demo_portrait_'))
-    ) {
-      demoUser.photos = [
-        {
-          id: 'user_demo_alex_photo_0',
-          profileId: 'user_demo_alex',
-          url: '/src/assets/images/real_portrait_mina_1796041536646.jpg',
-          position: 0,
-        },
-        {
-          id: 'user_demo_alex_photo_1',
-          profileId: 'user_demo_alex',
-          url: '/src/assets/images/real_hero_couple_1796041535347.jpg',
-          position: 1,
-        },
-        {
-          id: 'user_demo_alex_photo_2',
-          profileId: 'user_demo_alex',
-          url: '/src/assets/images/real_portrait_marcus_1796041537052.jpg',
-          position: 2,
-        },
-      ];
-      changed = true;
-    }
-    if (changed) {
-      this.persist();
-    }
-    this.ensureMultiUserTestAccounts();
-  }
-
-  private ensureMultiUserTestAccounts(): void {
-    const nyc = CITIES[0];
-    const now = new Date().toISOString();
-    const extras: Array<{
-      id: string;
-      email: string;
-      displayName: string;
-      birthdate: string;
-      gender: Gender;
-      bio: string;
-      photo: string;
-      promptAnswer: string;
-    }> = [
-      {
-        id: 'user_demo_maya',
-        email: 'maya@romiojulet.app',
-        displayName: 'Maya',
-        birthdate: '1998-03-22',
-        gender: 'woman',
-        bio: 'Film nerd, rooftop herb gardener, and unapologetic late-night diner fan.',
-        photo: '/src/assets/images/real_portrait_amara_1796041537152.jpg',
-        promptAnswer: 'Two tickets to an indie matinee and spicy ramen after.',
-      },
-      {
-        id: 'user_demo_sam',
-        email: 'sam@romiojulet.app',
-        displayName: 'Sam',
-        birthdate: '1996-11-08',
-        gender: 'man',
-        bio: 'Sunday cyclist, espresso tinkerer, and collector of weird architectural postcards.',
-        photo: '/src/assets/images/real_portrait_julian_1796041536163.jpg',
-        promptAnswer: 'Biking across the bridge for cardamom buns before noon.',
-      },
-    ];
-
-    let added = false;
-    for (const acc of extras) {
-      if (!this.state.users[acc.id]) {
-        const { hash, salt } = hashPassword('SunsetDemo2026!');
-        this.state.users[acc.id] = {
-          id: acc.id,
-          email: acc.email,
-          passwordHash: hash,
-          salt,
-          tokenVersion: 1,
-        };
-        added = true;
-      }
-      if (!this.state.profiles[acc.id]) {
-        this.state.profiles[acc.id] = {
-          id: acc.id,
-          email: acc.email,
-          displayName: acc.displayName,
-          birthdate: acc.birthdate,
-          age: computeAgeFromBirthdate(acc.birthdate),
-          gender: acc.gender,
-          interestedIn: ['woman', 'man', 'nonbinary'],
-          bio: acc.bio,
-          city: nyc.name,
-          lat: nyc.lat,
-          lng: nyc.lng,
-          minAge: 18,
-          maxAge: 55,
-          maxDistanceKm: 4500,
-          isPremium: false,
-          premiumUntil: null,
-          superLikes: 5,
-          stripeCustomerId: null,
-          isDemo: false,
-          onboardingComplete: true,
-          photos: [
-            { id: `${acc.id}_photo_0`, profileId: acc.id, url: acc.photo, position: 0 },
-            { id: `${acc.id}_photo_1`, profileId: acc.id, url: '/src/assets/images/real_hero_couple_1796041535347.jpg', position: 1 },
-            { id: `${acc.id}_photo_2`, profileId: acc.id, url: '/src/assets/images/real_portrait_clara_1796041536378.jpg', position: 2 },
-          ],
-          prompts: [
-            {
-              id: `${acc.id}_prompt_0`,
-              profileId: acc.id,
-              promptId: 'p-sunday',
-              promptText: getPromptText('p-sunday'),
-              answer: acc.promptAnswer,
-              position: 0,
-            },
-            {
-              id: `${acc.id}_prompt_1`,
-              profileId: acc.id,
-              promptId: 'p-win-over',
-              promptText: getPromptText('p-win-over'),
-              answer: 'Send a real opener about something on my profile.',
-              position: 1,
-            },
-            {
-              id: `${acc.id}_prompt_2`,
-              profileId: acc.id,
-              promptId: 'p-ending',
-              promptText: getPromptText('p-ending'),
-              answer: 'Splitting garlic knots at a corner table past midnight.',
-              position: 2,
-            },
-          ],
-          createdAt: now,
-        };
-        this.seedIncomingDemoLikes(acc.id);
-        added = true;
-      }
-    }
-    if (added) {
-      this.persist();
     }
   }
 
@@ -320,162 +148,6 @@ export class RomioEngine {
     const tmp = `${this.dbFilePath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
     fs.renameSync(tmp, this.dbFilePath);
-  }
-
-  private seedInitialData(): void {
-    const seeds = buildDemoSeeds();
-    const now = new Date().toISOString();
-
-    for (const seed of seeds) {
-      const photos: PhotoRecord[] = seed.photos.map((url, idx) => ({
-        id: `${seed.id}_photo_${idx}`,
-        profileId: seed.id,
-        url,
-        position: idx,
-      }));
-
-      const prompts: ProfilePromptRecord[] = seed.prompts.map((p, idx) => ({
-        id: `${seed.id}_prompt_${idx}`,
-        profileId: seed.id,
-        promptId: p.promptId,
-        promptText: getPromptText(p.promptId),
-        answer: p.answer,
-        position: idx,
-      }));
-
-      this.state.profiles[seed.id] = {
-        id: seed.id,
-        email: `${seed.id}@demo.romiojulet.local`,
-        displayName: seed.displayName,
-        birthdate: seed.birthdate,
-        age: computeAgeFromBirthdate(seed.birthdate),
-        gender: seed.gender,
-        interestedIn: seed.interestedIn,
-        bio: seed.bio,
-        city: seed.city,
-        lat: seed.lat,
-        lng: seed.lng,
-        minAge: 18,
-        maxAge: 65,
-        maxDistanceKm: 4000,
-        isPremium: false,
-        premiumUntil: null,
-        superLikes: 3,
-        stripeCustomerId: null,
-        isDemo: true,
-        onboardingComplete: true,
-        photos,
-        prompts,
-        createdAt: now,
-      };
-    }
-
-    // Create a ready-to-use demo account so reviewers can sign in with 1 click
-    const demoUserId = 'user_demo_alex';
-    const { hash, salt } = hashPassword('SunsetDemo2026!');
-    this.state.users[demoUserId] = {
-      id: demoUserId,
-      email: 'demo@romiojulet.app',
-      passwordHash: hash,
-      salt,
-      tokenVersion: 1,
-    };
-
-    const nyc = CITIES[0];
-    this.state.profiles[demoUserId] = {
-      id: demoUserId,
-      email: 'demo@romiojulet.app',
-      displayName: 'Alex',
-      birthdate: '1997-06-14',
-      age: computeAgeFromBirthdate('1997-06-14'),
-      gender: 'nonbinary',
-      interestedIn: ['woman', 'man', 'nonbinary'],
-      bio: 'Golden hour walker, espresso enthusiast, and collector of dog-eared paperbacks.',
-      city: nyc.name,
-      lat: nyc.lat,
-      lng: nyc.lng,
-      minAge: 21,
-      maxAge: 42,
-      maxDistanceKm: 4500,
-      isPremium: false,
-      premiumUntil: null,
-      superLikes: 5,
-      stripeCustomerId: null,
-      isDemo: false,
-      onboardingComplete: true,
-      photos: [
-        { id: `${demoUserId}_photo_0`, profileId: demoUserId, url: '/src/assets/images/real_portrait_mina_1796041536646.jpg', position: 0 },
-        { id: `${demoUserId}_photo_1`, profileId: demoUserId, url: '/src/assets/images/real_hero_couple_1796041535347.jpg', position: 1 },
-        { id: `${demoUserId}_photo_2`, profileId: demoUserId, url: '/src/assets/images/real_portrait_marcus_1796041537052.jpg', position: 2 },
-      ],
-      prompts: [
-        {
-          id: `${demoUserId}_prompt_0`,
-          profileId: demoUserId,
-          promptId: 'p-sunday',
-          promptText: getPromptText('p-sunday'),
-          answer: 'Croissant run at 9 AM, wandering a museum, and cooking pasta at dusk.',
-          position: 0,
-        },
-        {
-          id: `${demoUserId}_prompt_1`,
-          profileId: demoUserId,
-          promptId: 'p-ending',
-          promptText: getPromptText('p-ending'),
-          answer: 'Two people trading vinyl recommendations before the coffee shop closes.',
-          position: 1,
-        },
-        {
-          id: `${demoUserId}_prompt_2`,
-          profileId: demoUserId,
-          promptId: 'p-win-over',
-          promptText: getPromptText('p-win-over'),
-          answer: 'Send a weird trivia fact instead of "hey".',
-          position: 2,
-        },
-      ],
-      createdAt: now,
-    };
-
-    this.seedIncomingDemoLikes(demoUserId);
-    this.ensureMultiUserTestAccounts();
-    this.persist();
-  }
-
-  public seedIncomingDemoLikes(targetUserId: string): void {
-    const seeds = buildDemoSeeds();
-    const existingFrom = new Set(
-      this.state.swipes.filter((s) => s.targetId === targetUserId).map((s) => s.swiperId)
-    );
-    const target = this.state.profiles[targetUserId];
-    if (!target) return;
-
-    const openerComments = [
-      'Your Sunday routine sounds dangerously close to mine.',
-      'I have a very strong opinion about the best croissant in town.',
-      'This photo immediately caught my eye — where was it taken?',
-      'Skipping "hey": did you know octopuses have three hearts?',
-      null,
-      null,
-    ];
-
-    seeds.forEach((seed, idx) => {
-      if (!seed.likesDemoUserBack || existingFrom.has(seed.id)) return;
-      const firstPrompt = target.prompts[0];
-      const firstPhoto = target.photos[0];
-      const usePrompt = idx % 2 === 0 && firstPrompt;
-      this.state.swipes.push({
-        id: crypto.randomUUID(),
-        swiperId: seed.id,
-        targetId: targetUserId,
-        action: idx % 7 === 0 ? 'super' : 'like',
-        likedItemType: usePrompt ? 'prompt' : firstPhoto ? 'photo' : null,
-        likedItemId: usePrompt ? firstPrompt.id : firstPhoto?.id ?? null,
-        comment: openerComments[idx % openerComments.length],
-        createdAt: new Date(Date.now() - (idx + 1) * 18 * 60_000).toISOString(),
-      });
-    });
-    this.persist();
   }
 
   public createUser(email: string, password: string): OwnProfile {
@@ -517,7 +189,6 @@ export class RomioEngine {
       premiumUntil: null,
       superLikes: 3,
       stripeCustomerId: null,
-      isDemo: false,
       onboardingComplete: false,
       photos: [],
       prompts: [],
@@ -553,7 +224,6 @@ export class RomioEngine {
       premiumUntil: null,
       superLikes: 3,
       stripeCustomerId: null,
-      isDemo: false,
       onboardingComplete: false,
       photos: [],
       prompts: [],
@@ -649,8 +319,6 @@ export class RomioEngine {
       position: idx,
     }));
 
-    const wasIncomplete = !existing.onboardingComplete;
-
     const updated: OwnProfile = {
       ...existing,
       displayName: payload.displayName.trim(),
@@ -668,9 +336,6 @@ export class RomioEngine {
     };
 
     this.state.profiles[userId] = updated;
-    if (wasIncomplete) {
-      this.seedIncomingDemoLikes(userId);
-    }
     this.persist();
     return this.getOwnProfile(userId)!;
   }
@@ -767,7 +432,6 @@ export class RomioEngine {
       bio: candidate.bio,
       city: candidate.city,
       distanceKm: computeRoundedDistanceKm(viewer.lat, viewer.lng, candidate.lat, candidate.lng),
-      isDemo: candidate.isDemo,
       photos: candidate.photos,
       prompts: candidate.prompts,
     };
@@ -798,7 +462,6 @@ export class RomioEngine {
       .sort((a, b) => {
         const dA = computeRoundedDistanceKm(me.lat, me.lng, a.lat, a.lng);
         const dB = computeRoundedDistanceKm(me.lat, me.lng, b.lat, b.lng);
-        if (a.isDemo !== b.isDemo) return a.isDemo ? 1 : -1;
         return dA - dB;
       })
       .slice(0, Math.min(limit, 50));
@@ -921,7 +584,7 @@ export class RomioEngine {
       return photo?.url ?? null;
     }
     const prompt = profile.prompts.find((p) => p.id === itemId);
-    return prompt ? `${prompt.promptText} — "${prompt.answer}"` : null;
+    return prompt ? `${prompt.promptText} â€” "${prompt.answer}"` : null;
   }
 
   private formatMatchSummary(
@@ -1148,6 +811,16 @@ export class RomioEngine {
     };
   }
 
+  public resetSkippedProfiles(userId: string): number {
+    const before = this.state.swipes.length;
+    this.state.swipes = this.state.swipes.filter(
+      (s) => !(s.swiperId === userId && s.action === 'pass')
+    );
+    const removed = before - this.state.swipes.length;
+    this.persist();
+    return removed;
+  }
+
   public blockUser(blockerId: string, blockedId: string): void {
     if (blockerId === blockedId) throw new Error('Cannot block yourself');
     const exists = this.state.blocks.some(
@@ -1269,12 +942,5 @@ export class RomioEngine {
       (p) => p.stripeCustomerId === customerId
     );
     return found?.id ?? null;
-  }
-
-  public resetDemoDeck(userId: string): void {
-    this.state.swipes = this.state.swipes.filter(
-      (s) => !(s.swiperId === userId && this.state.profiles[s.targetId]?.isDemo)
-    );
-    this.persist();
   }
 }

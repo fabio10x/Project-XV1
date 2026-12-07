@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+﻿import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   CITIES,
   PROMPT_CATALOG,
@@ -69,32 +69,22 @@ export function createServiceRoleSupabaseClient(): SupabaseClient {
 
 export async function checkSupabaseReady(): Promise<{
   ready: boolean;
-  hasDemoProfiles: boolean;
   error: string | null;
 }> {
   const cfg = getSupabaseEnv();
   if (!cfg || !cfg.serviceRoleKey) {
-    return { ready: false, hasDemoProfiles: false, error: 'Missing Supabase service credentials.' };
+    return { ready: false, error: 'Missing Supabase service credentials.' };
   }
   try {
     const admin = createServiceRoleSupabaseClient();
-    const { data, error } = await admin
-      .from('xv1_profiles')
-      .select('id, is_demo')
-      .eq('is_demo', true)
-      .limit(1);
+    const { error } = await admin.from('xv1_profiles').select('id').limit(1);
     if (error) {
-      return { ready: false, hasDemoProfiles: false, error: error.message };
+      return { ready: false, error: error.message };
     }
-    return {
-      ready: true,
-      hasDemoProfiles: Boolean(data && data.length > 0),
-      error: null,
-    };
+    return { ready: true, error: null };
   } catch (err) {
     return {
       ready: false,
-      hasDemoProfiles: false,
       error: err instanceof Error ? err.message : 'Unable to reach Supabase.',
     };
   }
@@ -119,7 +109,6 @@ interface DbProfileRow {
   premium_until: string | null;
   super_likes: number;
   stripe_customer_id: string | null;
-  is_demo: boolean;
   onboarding_complete: boolean;
   created_at: string;
 }
@@ -219,7 +208,6 @@ export async function getSupabaseOwnProfile(
     premiumUntil: row.premium_until,
     superLikes: row.super_likes,
     stripeCustomerId: row.stripe_customer_id,
-    isDemo: row.is_demo,
     onboardingComplete: row.onboarding_complete,
     photos,
     prompts,
@@ -283,36 +271,6 @@ export async function completeSupabaseOnboarding(
     }))
   );
 
-  // Seed a few incoming demo likes for new users if they have no incoming swipes yet
-  if (getSupabaseEnv()?.serviceRoleKey) {
-    const admin = createServiceRoleSupabaseClient();
-    const { data: existingLikes } = await admin
-      .from('xv1_swipes')
-      .select('id')
-      .eq('target_id', userId)
-      .limit(1);
-    if (!existingLikes || existingLikes.length === 0) {
-      const { data: demos } = await admin
-        .from('xv1_profiles')
-        .select('id')
-        .eq('is_demo', true)
-        .limit(8);
-      if (demos && demos.length > 0) {
-        await admin.from('xv1_swipes').insert(
-          demos.map((d, idx) => ({
-            swiper_id: d.id,
-            target_id: userId,
-            action: idx === 0 ? 'super' : 'like',
-            comment:
-              idx % 2 === 0
-                ? 'Your Sunday routine sounds dangerously close to mine.'
-                : null,
-          }))
-        );
-      }
-    }
-  }
-
   return getSupabaseOwnProfile(supabase, userId, email);
 }
 
@@ -373,17 +331,16 @@ export async function updateSupabaseProfile(
   return getSupabaseOwnProfile(supabase, userId, email);
 }
 
-export async function resetSupabaseDemoSwipes(userId: string): Promise<void> {
-  if (!getSupabaseEnv()?.serviceRoleKey) return;
+export async function resetSkippedSupabaseProfiles(userId: string): Promise<number> {
   const admin = createServiceRoleSupabaseClient();
-  const { data: demos } = await admin.from('xv1_profiles').select('id').eq('is_demo', true);
-  const demoIds = (demos ?? []).map((d) => String(d.id));
-  if (demoIds.length === 0) return;
-  await admin
+  const { data, error } = await admin
     .from('xv1_swipes')
     .delete()
     .eq('swiper_id', userId)
-    .in('target_id', demoIds);
+    .eq('action', 'pass')
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).length;
 }
 
 export async function getSupabaseDeck(
@@ -403,7 +360,6 @@ export async function getSupabaseDeck(
     bio: string;
     city: string;
     distance_km: number;
-    is_demo: boolean;
   }>;
 
   if (rows.length === 0) return [];
@@ -430,7 +386,6 @@ export async function getSupabaseDeck(
     bio: r.bio,
     city: r.city,
     distanceKm: r.distance_km,
-    isDemo: r.is_demo,
     photos: (photos ?? [])
       .filter((p) => p.profile_id === r.id)
       .map((p) => ({
@@ -537,7 +492,6 @@ export async function getSupabaseLikesSummary(
         bio: '',
         city: l.city,
         distanceKm: 5,
-        isDemo: false,
         photos: (photos ?? [])
           .filter((p) => p.profile_id === l.profile_id)
           .map((p) => ({
@@ -573,7 +527,7 @@ export async function getSupabaseMatches(
   const matchIds = rows.map((r) => r.id);
 
   const [{ data: others }, { data: photos }, { data: messages }] = await Promise.all([
-    admin.from('xv1_profiles').select('id, display_name, birthdate, gender, bio, city, is_demo').in('id', otherIds),
+    admin.from('xv1_profiles').select('id, display_name, birthdate, gender, bio, city').in('id', otherIds),
     supabase.from('xv1_photos').select('id, profile_id, storage_path, position').in('profile_id', otherIds).order('position', { ascending: true }),
     supabase.from('xv1_messages').select('*').in('match_id', matchIds).order('created_at', { ascending: false }),
   ]);
@@ -601,7 +555,6 @@ export async function getSupabaseMatches(
         bio: other.bio,
         city: other.city,
         distanceKm: 5,
-        isDemo: other.is_demo,
         photos: (photos ?? [])
           .filter((p) => p.profile_id === other.id)
           .map((p) => ({

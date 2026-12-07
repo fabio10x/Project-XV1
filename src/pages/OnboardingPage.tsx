@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Camera, Check, LocateFixed, MapPin, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Camera, Check, LocateFixed, MapPin, Trash2 } from 'lucide-react';
 import { BrandLogo, ResilientImage, useToast } from '../components/UI';
 import { apiFetch } from '../lib/api';
 import { compressImageForUpload } from '../lib/imageCompression';
@@ -16,15 +16,6 @@ interface OnboardingPageProps {
   onComplete: (profile: OwnProfile) => void;
   onSignOut: () => void;
 }
-
-const STARTER_PHOTOS = [
-  '/src/assets/images/real_portrait_clara_1796041536378.jpg',
-  '/src/assets/images/real_portrait_julian_1796041536163.jpg',
-  '/src/assets/images/real_portrait_mina_1796041536646.jpg',
-  '/src/assets/images/real_portrait_marcus_1796041537052.jpg',
-  '/src/assets/images/real_portrait_amara_1796041537152.jpg',
-  '/src/assets/images/real_hero_couple_1796041535347.jpg',
-];
 
 export function OnboardingPage({ profile, onComplete, onSignOut }: OnboardingPageProps) {
   const { showToast } = useToast();
@@ -112,15 +103,6 @@ export function OnboardingPage({ profile, onComplete, onSignOut }: OnboardingPag
       setUploading(false);
       e.target.value = '';
     }
-  };
-
-  const handleAddIllustration = (url: string) => {
-    if (photos.length >= 6) {
-      showToast('Maximum 6 photos reached.', 'info');
-      return;
-    }
-    if (photos.some((p) => p.url === url)) return;
-    setPhotos((prev) => [...prev, { url }]);
   };
 
   const handleNextStep1 = () => {
@@ -415,29 +397,6 @@ export function OnboardingPage({ profile, onComplete, onSignOut }: OnboardingPag
                       />
                     </label>
                   )}
-                </div>
-
-                <div className="rounded-2xl bg-surface-muted p-3.5 space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
-                    <Sparkles className="w-3.5 h-3.5 text-secondary" />
-                    Quick-pick starter portraits (for instant testing)
-                  </div>
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {STARTER_PHOTOS.map((url, idx) => (
-                      <button
-                        key={url}
-                        type="button"
-                        onClick={() => handleAddIllustration(url)}
-                        className="relative w-12 h-16 rounded-xl overflow-hidden border border-border shrink-0 hover:ring-2 hover:ring-primary transition-all"
-                        aria-label={`Add starter photo ${idx + 1}`}
-                      >
-                        <ResilientImage src={url} alt="" className="w-full h-full object-cover" />
-                        <span className="absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full bg-primary text-white flex items-center justify-center">
-                          <Plus className="w-3 h-3" />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
                 </div>
               </div>
 

@@ -1,6 +1,6 @@
 # External Services Setup Guide (`SETUP.md`)
 
-Romio & Julet runs immediately out of the box in **multi-user local mode** with an embedded server, WebSocket chat, 30 seeded demo profiles, a test-card checkout simulator, and three pre-seeded multi-user test accounts (`demo@romiojulet.app`, `maya@romiojulet.app`, `sam@romiojulet.app`, password `SunsetDemo2026!`) plus real email/password sign-up.
+Romio & Julet runs out of the box in **multi-user local mode** with an embedded server, WebSocket chat, a test-card checkout simulator, and real email/password sign-up. It starts with no demo data.
 
 To switch authentication and persistence to **Clerk + Supabase** (and **Stripe Test Mode**):
 
@@ -16,10 +16,6 @@ When `CLERK_*` keys are set, `/api/auth/config` automatically flips the frontend
 ## 2. Supabase Database & Clerk Integration
 1. Enable the **Third-Party Auth → Clerk** integration in your Supabase Dashboard under **Authentication → Sign In / Providers** (do not use deprecated JWT templates).
 2. Run the SQL migration in `supabase/migrations/0001_initial_schema.sql` via the Supabase SQL Editor or CLI (`supabase db push`).
-3. Seed the 30 demo profiles into Postgres:
-   ```bash
-   npx tsx scripts/seed.ts
-   ```
 
 ## 3. Stripe Test Mode Setup
 1. In Stripe Dashboard (**Test Mode**), create two products:

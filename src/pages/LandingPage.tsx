@@ -7,11 +7,10 @@ import type { AuthConfig, OwnProfile } from '../shared/domain';
 interface LandingPageProps {
   authConfig: AuthConfig;
   onNavigate: (path: string) => void;
-  onTryDemo: () => void;
   onAuthenticated: (profile: OwnProfile) => void;
 }
 
-export function LandingPage({ authConfig, onNavigate, onTryDemo }: LandingPageProps) {
+export function LandingPage({ authConfig, onNavigate }: LandingPageProps) {
   const { theme, toggleTheme } = useTheme();
 
   return (
@@ -91,13 +90,6 @@ export function LandingPage({ authConfig, onNavigate, onTryDemo }: LandingPagePr
               </button>
               <button
                 type="button"
-                onClick={onTryDemo}
-                className="min-h-[48px] px-5 rounded-2xl bg-surface border border-border text-foreground font-semibold text-sm hover:bg-surface-muted transition-colors whitespace-nowrap shrink-0"
-              >
-                Try Demo
-              </button>
-              <button
-                type="button"
                 onClick={() => onNavigate('/sign-in')}
                 className="min-h-[48px] px-3 text-sm font-semibold text-muted hover:text-foreground transition-colors whitespace-nowrap shrink-0"
               >
@@ -107,8 +99,6 @@ export function LandingPage({ authConfig, onNavigate, onTryDemo }: LandingPagePr
 
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted pt-1">
               <span>Adults 18+ only</span>
-              <span aria-hidden="true">·</span>
-              <span>30 curated profiles ready</span>
               <span aria-hidden="true">·</span>
               <span>24-hour match clock</span>
             </div>

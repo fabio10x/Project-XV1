@@ -482,6 +482,7 @@ export function SettingsPage({
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
   const [revokingSessions, setRevokingSessions] = useState(false);
+  const [resettingSkipped, setResettingSkipped] = useState(false);
   const [checkingSupabase, setCheckingSupabase] = useState(false);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
 
@@ -557,6 +558,28 @@ export function SettingsPage({
       showToast(err instanceof Error ? err.message : 'Could not update password.', 'error');
     } finally {
       setChangingPassword(false);
+    }
+  };
+
+  const handleResetSkipped = async () => {
+    if (!window.confirm('Bring back every profile you skipped? Your matches and likes stay as they are.')) {
+      return;
+    }
+    setResettingSkipped(true);
+    try {
+      const res = await apiFetch<{ ok: boolean; removed: number }>('/api/deck/reset-skipped', {
+        method: 'POST',
+      });
+      showToast(
+        res.removed > 0
+          ? `Restored ${res.removed} skipped profile${res.removed === 1 ? '' : 's'}.`
+          : 'No skipped profiles to restore.',
+        'success'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not reset skipped profiles.', 'error');
+    } finally {
+      setResettingSkipped(false);
     }
   };
 
@@ -646,6 +669,22 @@ export function SettingsPage({
           {saving ? 'Saving...' : 'Save Preferences'}
         </button>
       </form>
+
+      <div className="rounded-3xl bg-surface border border-border p-5 space-y-3">
+        <h2 className="font-display font-bold text-base">Discovery reset</h2>
+        <p className="text-xs text-muted leading-relaxed">
+          Profiles you skipped are hidden from your deck. Restore them to see everyone again.
+          Your likes and matches are not affected.
+        </p>
+        <button
+          type="button"
+          disabled={resettingSkipped}
+          onClick={handleResetSkipped}
+          className="w-full min-h-[42px] rounded-2xl bg-surface-muted border border-border text-xs font-semibold hover:bg-border/50 disabled:opacity-60"
+        >
+          {resettingSkipped ? 'Restoring profiles...' : 'Reset Skipped Profiles'}
+        </button>
+      </div>
 
       <div className="rounded-3xl bg-surface border border-border p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">

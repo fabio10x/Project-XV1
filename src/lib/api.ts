@@ -1,9 +1,3 @@
-import {
-  createDemoChatWebSocket,
-  handleDemoApiFetch,
-  isDemoSandboxActive,
-} from './demoSandbox';
-
 let inMemoryToken: string | null = null;
 let dynamicTokenProvider: (() => Promise<string | null>) | null = null;
 
@@ -31,14 +25,6 @@ export async function apiFetch<T>(
   url: string,
   options: RequestInit = {}
 ): Promise<T> {
-  if (
-    isDemoSandboxActive() &&
-    !url.startsWith('/api/auth/config') &&
-    !url.startsWith('/api/supabase/recheck')
-  ) {
-    return handleDemoApiFetch<T>(url, options);
-  }
-
   const headers = new Headers(options.headers);
   headers.set('X-Requested-With', 'XMLHttpRequest');
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
@@ -71,9 +57,6 @@ export async function apiFetch<T>(
 }
 
 export async function createChatWebSocketAsync(): Promise<WebSocket> {
-  if (isDemoSandboxActive()) {
-    return createDemoChatWebSocket();
-  }
   if (dynamicTokenProvider) {
     const fresh = await dynamicTokenProvider().catch(() => null);
     if (fresh) {
@@ -86,9 +69,6 @@ export async function createChatWebSocketAsync(): Promise<WebSocket> {
 }
 
 export function createChatWebSocket(): WebSocket {
-  if (isDemoSandboxActive()) {
-    return createDemoChatWebSocket();
-  }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const tokenParam = inMemoryToken ? `?token=${encodeURIComponent(inMemoryToken)}` : '';
   return new WebSocket(`${protocol}//${window.location.host}/ws${tokenParam}`);

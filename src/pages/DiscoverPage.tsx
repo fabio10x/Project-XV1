@@ -8,7 +8,6 @@ import {
   MapPin,
   MessageSquareHeart,
   MoreHorizontal,
-  RefreshCw,
   Send,
   SlidersHorizontal,
   Star,
@@ -238,22 +237,6 @@ export function DiscoverPage({
     }
   };
 
-  const handleResetDemoDeck = async () => {
-    setLoading(true);
-    try {
-      const res = await apiFetch<{ profiles: PublicDeckProfile[] }>('/api/deck/reset-demo', {
-        method: 'POST',
-      });
-      setDeck(res.profiles);
-      setPhotoIndex(0);
-      showToast('Demo deck refreshed.', 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not reset demo deck.', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSendMatchOpener = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeMatch || !matchOpener.trim() || sendingOpener) return;
@@ -324,8 +307,7 @@ export function DiscoverPage({
           <div className="space-y-1.5">
             <h2 className="font-display font-bold text-xl">You&apos;ve met everyone nearby</h2>
             <p className="text-sm text-muted">
-              Widen your age or distance filters to discover more stories, or refresh the demo
-              deck.
+              Widen your age or distance filters to discover more stories.
             </p>
           </div>
           <div className="flex flex-col gap-2.5">
@@ -335,14 +317,6 @@ export function DiscoverPage({
               className="w-full min-h-[46px] rounded-2xl bg-primary text-white font-semibold text-sm hover:bg-primary-hover transition-colors"
             >
               Widen Filters
-            </button>
-            <button
-              type="button"
-              onClick={handleResetDemoDeck}
-              className="w-full min-h-[46px] rounded-2xl bg-surface-muted border border-border font-semibold text-sm flex items-center justify-center gap-2 hover:bg-border/60 transition-colors"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Replay Demo Profiles
             </button>
           </div>
         </div>
@@ -558,7 +532,7 @@ export function DiscoverPage({
               <div className="flex justify-between text-sm">
                 <span className="font-medium">Maximum distance</span>
                 <span className="font-bold tabular-nums text-primary">
-                  {maxDistanceKm >= 4000 ? 'Global (demo)' : `${maxDistanceKm} km`}
+                  {maxDistanceKm >= 4000 ? 'Global' : `${maxDistanceKm} km`}
                 </span>
               </div>
               <input

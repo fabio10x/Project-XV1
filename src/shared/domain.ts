@@ -1,4 +1,4 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 
 export type Gender = 'woman' | 'man' | 'nonbinary';
 export type SwipeAction = 'like' | 'pass' | 'super';
@@ -93,7 +93,6 @@ export interface OwnProfile {
   premiumUntil: string | null;
   superLikes: number;
   stripeCustomerId: string | null;
-  isDemo: boolean;
   onboardingComplete: boolean;
   photos: PhotoRecord[];
   prompts: ProfilePromptRecord[];
@@ -108,7 +107,6 @@ export interface PublicDeckProfile {
   bio: string;
   city: string;
   distanceKm: number; // always rounded, never exact coords
-  isDemo: boolean;
   photos: PhotoRecord[];
   prompts: ProfilePromptRecord[];
 }

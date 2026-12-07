@@ -24,12 +24,10 @@ The live server (`server.ts`) mounts Vite in development (or `dist/` in producti
 2. Run unit tests: `npm test`
 3. Start the full-stack server on port 3000: `npm run dev`
 
-## Demo Login & Testing
-- **1-Click Demo Login:** Click **Try Demo Account** on `/` or **1-Click Demo Login (Alex)** on `/sign-in` (or use `demo@romiojulet.app` / `SunsetDemo2026!`).
-- **Demo Profiles Notice:** The 30 discovery profiles (`is_demo = true`) are synthetic demo characters using illustrated gouache/SVG artwork—never photos of real people. Roughly 60% like the demo user back so you can test the full-screen match celebration right away.
+## Getting Started
+- Sign up with a new account (email/password in local mode, or Clerk when configured). The app starts with no demo or seeded profiles.
 - **Stripe Test Card:** When testing Stripe Checkout in Test Mode, use card `4242 4242 4242 4242` with any future expiry and CVC.
 
 ## Honest Limitations
-- Uses 30 seeded demo profiles (`is_demo = true`) rather than live local singles.
-- No live human moderation team reviews submitted reports in v1; reports automatically block the reported profile for the reporter.
+- Discovery only shows real users who have completed onboarding, so the deck is empty until other accounts exist. reviews submitted reports in v1; reports automatically block the reported profile for the reporter.
 - Typing indicators, read receipts, voice prompts, and Top Picks are intentionally deferred to v2.

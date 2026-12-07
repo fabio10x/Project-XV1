@@ -1,23 +1,10 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import test from 'node:test';
 import { RomioEngine } from '../server/engine';
-import {
-  enterDemoSandbox,
-  exitDemoSandbox,
-  getDemoCurrentProfile,
-  handleDemoApiFetch,
-  isDemoSandboxActive,
-} from '../src/lib/demoSandbox';
-import {
-  isAdultBirthdate,
-  isMatchExpired,
-  type LikesSummaryResponse,
-  type MatchSummary,
-  type PublicDeckProfile,
-} from '../src/shared/domain';
+import { isAdultBirthdate, isMatchExpired } from '../src/shared/domain';
 
 function createOnboardedEngine() {
-  const engine = new RomioEngine({ dbFilePath: null, seedDemo: false });
+  const engine = new RomioEngine({ dbFilePath: null });
   const alice = engine.createUser('alice@example.com', 'Password123!');
   const bob = engine.createUser('bob@example.com', 'Password123!');
 
@@ -31,9 +18,9 @@ function createOnboardedEngine() {
     lat: 40.7128,
     lng: -74.006,
     photos: [
-      { url: '/api/avatar/alice-1' },
-      { url: '/api/avatar/alice-2' },
-      { url: '/api/avatar/alice-3' },
+      { url: '/images/alice-1.jpg' },
+      { url: '/images/alice-2.jpg' },
+      { url: '/images/alice-3.jpg' },
     ],
     prompts: [
       { promptId: 'p-sunday', answer: 'Farmers market and baking sourdough.' },
@@ -52,9 +39,9 @@ function createOnboardedEngine() {
     lat: 40.6782,
     lng: -73.9442,
     photos: [
-      { url: '/api/avatar/bob-1' },
-      { url: '/api/avatar/bob-2' },
-      { url: '/api/avatar/bob-3' },
+      { url: '/images/bob-1.jpg' },
+      { url: '/images/bob-2.jpg' },
+      { url: '/images/bob-3.jpg' },
     ],
     prompts: [
       { promptId: 'p-sunday', answer: 'Cycling across the bridge for bagels.' },
@@ -67,7 +54,7 @@ function createOnboardedEngine() {
 }
 
 test('18+ gate blocks underage users at domain and onboarding layers', () => {
-  const engine = new RomioEngine({ dbFilePath: null, seedDemo: false });
+  const engine = new RomioEngine({ dbFilePath: null });
   const minor = engine.createUser('minor@example.com', 'Password123!');
   const under18Year = new Date().getUTCFullYear() - 16;
   const underageBirthdate = `${under18Year}-05-10`;
@@ -214,7 +201,7 @@ test('stripe event idempotency prevents double fulfillment', () => {
 });
 
 test('changePassword validates current password, updates hash, and increments tokenVersion', () => {
-  const engine = new RomioEngine({ dbFilePath: null, seedDemo: false });
+  const engine = new RomioEngine({ dbFilePath: null });
   const user = engine.createUser('security@example.com', 'InitialPass1');
   assert.equal(engine.getTokenVersion(user.id), 1);
 
@@ -235,7 +222,7 @@ test('changePassword validates current password, updates hash, and increments to
 });
 
 test('revokeOtherSessions bumps tokenVersion and ensureExternalUser creates idempotent Clerk profiles', () => {
-  const engine = new RomioEngine({ dbFilePath: null, seedDemo: false });
+  const engine = new RomioEngine({ dbFilePath: null });
   const local = engine.createUser('sessions@example.com', 'SessionPass1');
   assert.equal(engine.getTokenVersion(local.id), 1);
   assert.equal(engine.revokeOtherSessions(local.id), 2);
@@ -250,61 +237,35 @@ test('revokeOtherSessions bumps tokenVersion and ensureExternalUser creates idem
   assert.equal(clerkProfileAgain.id, 'user_2clerkXYZ');
 });
 
-test('demoSandbox provides a complete profile plus 5 demo users with real matches, likes, and reset on refresh', async () => {
-  assert.equal(isDemoSandboxActive(), false);
-  const alex = enterDemoSandbox();
-  assert.equal(isDemoSandboxActive(), true);
-  assert.equal(alex.onboardingComplete, true);
-  assert.equal(alex.photos.length, 3);
-  assert.equal(alex.prompts.length, 3);
-
-  const deck = await handleDemoApiFetch<{ profiles: PublicDeckProfile[] }>('/api/deck?limit=20');
-  assert.equal(deck.profiles.length, 3); // Maya, Amara, Julian
-
-  const likes = await handleDemoApiFetch<LikesSummaryResponse>('/api/likes');
-  assert.equal(likes.count, 2); // Maya + Amara
-
-  const matches = await handleDemoApiFetch<{ matches: MatchSummary[] }>('/api/matches');
-  assert.equal(matches.matches.length, 2); // Marcus (24h timer) + Clara (permanent conversation)
-  assert.equal(matches.matches.some((m) => !m.isPermanent), true);
-  assert.equal(matches.matches.some((m) => m.isPermanent && m.lastMessage !== null), true);
-
-  // Edit Alex's bio in memory and verify it does not persist past exit/refresh
-  await handleDemoApiFetch('/api/profile', {
-    method: 'PATCH',
-    body: JSON.stringify({ bio: 'Updated only in local memory' }),
+test('resetSkippedProfiles restores passed profiles but keeps likes and matches', () => {
+  const { engine, aliceId, bobId } = createOnboardedEngine();
+  const charlie = engine.createUser('charlie-reset@example.com', 'Password123!');
+  engine.completeOnboarding(charlie.id, {
+    displayName: 'Charlie',
+    birthdate: '1995-02-02',
+    gender: 'man',
+    interestedIn: ['woman'],
+    bio: 'Ramen fan.',
+    city: 'New York, NY',
+    lat: 40.7128,
+    lng: -74.006,
+    photos: [{ url: '1' }, { url: '2' }, { url: '3' }],
+    prompts: [
+      { promptId: 'p-sunday', answer: 'Ramen and walks' },
+      { promptId: 'p-truths', answer: 'Lived in Tokyo' },
+      { promptId: 'p-win-over', answer: 'Good espresso' },
+    ],
   });
-  assert.equal(getDemoCurrentProfile()?.bio, 'Updated only in local memory');
 
-  exitDemoSandbox();
-  assert.equal(isDemoSandboxActive(), false);
-  const alexReset = enterDemoSandbox();
-  assert.notEqual(alexReset.bio, 'Updated only in local memory');
-  exitDemoSandbox();
+  // Alice skips Bob (no match possible) and likes Charlie; Charlie likes Alice back -> match
+  engine.performSwipe(aliceId, bobId, 'pass');
+  engine.performSwipe(aliceId, charlie.id, 'like');
+  engine.performSwipe(charlie.id, aliceId, 'like');
+  assert.equal(engine.getMatches(aliceId).length, 1);
+  assert.equal(engine.getDeck(aliceId).some((p) => p.id === bobId), false);
+
+  const removed = engine.resetSkippedProfiles(aliceId);
+  assert.equal(removed, 1);
+  assert.equal(engine.getDeck(aliceId).some((p) => p.id === bobId), true);
+  assert.equal(engine.getMatches(aliceId).length, 1);
 });
-
-test('demoSandbox Stripe checkout uses sandbox mode and resets cleanly on exit', async () => {
-  const alex = enterDemoSandbox();
-  const initialSuperLikes = alex.superLikes;
-  assert.equal(alex.isPremium, false);
-
-  const checkout = await handleDemoApiFetch<{ mode: string; product: string }>('/api/stripe/checkout', {
-    method: 'POST',
-    body: JSON.stringify({ product: 'superlikes_5' }),
-  });
-  assert.equal(checkout.mode, 'sandbox');
-
-  const fulfilled = await handleDemoApiFetch<{ profile: { superLikes: number } }>('/api/stripe/test-fulfill', {
-    method: 'POST',
-    body: JSON.stringify({ product: 'superlikes_5' }),
-  });
-  assert.equal(fulfilled.profile.superLikes, initialSuperLikes + 5);
-
-  exitDemoSandbox();
-  const freshAlex = enterDemoSandbox();
-  assert.equal(freshAlex.superLikes, initialSuperLikes);
-  exitDemoSandbox();
-});
-
-
-

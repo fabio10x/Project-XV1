@@ -3,11 +3,6 @@ import { ClerkProvider, useAuth } from '@clerk/clerk-react';
 import { AppShell, type AppTab } from './components/AppShell';
 import { Skeleton, ToastProvider } from './components/UI';
 import { apiFetch, createChatWebSocketAsync, setAuthToken, setTokenProvider } from './lib/api';
-import {
-  enterDemoSandbox,
-  exitDemoSandbox,
-  getDemoCurrentProfile,
-} from './lib/demoSandbox';
 import { ThemeProvider } from './lib/theme';
 import { AuthPage } from './pages/AuthPages';
 import { ChatPage } from './pages/ChatPage';
@@ -52,7 +47,6 @@ function AppRouter({
     typeof window !== 'undefined' ? window.location.pathname || '/' : '/'
   );
   const [booting, setBooting] = useState(true);
-  const [demoMode, setDemoMode] = useState(false);
   const [profile, setProfile] = useState<OwnProfile | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [retrySyncCount, setRetrySyncCount] = useState(0);
@@ -94,19 +88,9 @@ function AppRouter({
     }
   }, []);
 
-  // Bootstrap authenticated session (strictly isolated per userId; Demo Mode never reads real user data)
+  // Bootstrap authenticated session (strictly isolated per userId)
   useEffect(() => {
     let active = true;
-
-    if (demoMode) {
-      const demoProfile = getDemoCurrentProfile();
-      setProfile(demoProfile);
-      setSyncError(null);
-      setBooting(false);
-      return () => {
-        active = false;
-      };
-    }
 
     if (clerkState.enabled) {
       if (!clerkState.isLoaded) {
@@ -172,7 +156,6 @@ function AppRouter({
       active = false;
     };
   }, [
-    demoMode,
     clerkState.enabled,
     clerkState.isLoaded,
     clerkState.isSignedIn,
@@ -224,26 +207,6 @@ function AppRouter({
     };
   }, [profile?.id, profile?.onboardingComplete, refreshCountsAndMatches]);
 
-  const handleEnterDemo = () => {
-    const demoProfile = enterDemoSandbox();
-    setDemoMode(true);
-    setMatches([]);
-    setLikesCount(0);
-    setSyncError(null);
-    setProfile(demoProfile);
-    navigate('/discover');
-  };
-
-  const handleExitDemo = () => {
-    exitDemoSandbox();
-    setDemoMode(false);
-    setProfile(null);
-    setMatches([]);
-    setLikesCount(0);
-    setSyncError(null);
-    navigate('/');
-  };
-
   const handleAuthenticated = (nextProfile: OwnProfile) => {
     setMatches([]);
     setLikesCount(0);
@@ -256,10 +219,6 @@ function AppRouter({
   };
 
   const handleSignOut = async () => {
-    if (demoMode) {
-      handleExitDemo();
-      return;
-    }
     await apiFetch('/api/auth/signout', { method: 'POST' }).catch(() => {});
     if (clerkState.enabled) {
       await clerkState.signOut().catch(() => {});
@@ -345,7 +304,6 @@ function AppRouter({
       <LandingPage
         authConfig={authConfig}
         onNavigate={navigate}
-        onTryDemo={handleEnterDemo}
         onAuthenticated={handleAuthenticated}
       />
     );
@@ -440,10 +398,6 @@ function AppRouter({
           onRecheckSupabase={onRecheckSupabase}
           onSignOut={handleSignOut}
           onAccountDeleted={async () => {
-            if (demoMode) {
-              handleExitDemo();
-              return;
-            }
             if (clerkState.enabled) {
               await clerkState.signOut().catch(() => {});
             }
