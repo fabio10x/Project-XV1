@@ -1,4 +1,4 @@
-﻿import 'dotenv/config';
+import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -6,10 +6,9 @@ import path from 'node:path';
 import { clerkMiddleware, createClerkClient, getAuth, verifyToken } from '@clerk/express';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import Stripe from 'stripe';
-import { createServer as createViteServer } from 'vite';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
-import { RomioEngine } from './server/engine';
+import { RomioEngine } from './server/engine.ts';
 import {
   checkSupabaseReady,
   completeSupabaseOnboarding,
@@ -26,7 +25,7 @@ import {
   resetSkippedSupabaseProfiles,
   sendSupabaseMessage,
   updateSupabaseProfile,
-} from './server/supabaseAdapter';
+} from './server/supabaseAdapter.ts';
 import {
   changePasswordSchema,
   onboardingSchema,
@@ -37,7 +36,7 @@ import {
   sendMessageSchema,
   signInSchema,
   signUpSchema,
-} from './src/shared/domain';
+} from './src/shared/domain.ts';
 
 const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
@@ -86,7 +85,8 @@ async function refreshSupabaseReadiness(): Promise<{ ready: boolean; error: stri
   return { ready: status.ready, error: status.error };
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+// On Netlify the filesystem is read-only except /tmp, so the entry file sets ROMIO_DATA_DIR.
+const DATA_DIR = process.env.ROMIO_DATA_DIR || path.resolve(process.cwd(), 'data');
 const UPLOAD_DIR = path.resolve(DATA_DIR, 'uploads');
 const DB_FILE = path.resolve(DATA_DIR, 'db.json');
 
@@ -402,6 +402,17 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
+    next();
+  });
+
+  // If Supabase wasn't reachable at startup, re-check it (at most every 30 s) so the
+  // server switches to Supabase storage instead of staying on the temporary local engine.
+  let lastSupabaseRecheck = 0;
+  app.use('/api', async (_req: Request, _res: Response, next: NextFunction) => {
+    if (SUPABASE_ENV && !supabaseSchemaReady && Date.now() - lastSupabaseRecheck > 30_000) {
+      lastSupabaseRecheck = Date.now();
+      await refreshSupabaseReadiness().catch(() => {});
+    }
     next();
   });
 
@@ -1603,13 +1614,14 @@ async function startServer() {
       }
       next();
     });
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
+    const distDir = process.env.ROMIO_DIST_DIR || path.resolve(process.cwd(), 'dist');
     app.use(
       express.static(distDir, {
         setHeaders: (res, filePath) => {
@@ -1627,7 +1639,11 @@ async function startServer() {
     });
   }
 
-  await refreshSupabaseReadiness();
+  // Bound the readiness check so the server always starts listening quickly.
+  await Promise.race([
+    refreshSupabaseReadiness(),
+    new Promise((resolve) => setTimeout(resolve, 5000)),
+  ]);
 
   httpServer.listen(env.PORT, '0.0.0.0', () => {
     console.log(

@@ -1,0 +1,76 @@
+[build]
+  command = "bun run build"
+  publish = "dist"
+
+# Local `netlify dev`: Vite serves the frontend; the Netlify Server runs the API.
+[dev]
+  framework = "#custom"
+  command = "npx vite --port 5173 --strictPort"
+  targetPort = 5173
+
+# Client-side routes of the single-page app. /api/* and /ws are handled by the
+# Netlify Server (netlify/server/index.ts), so no catch-all rule is used here.
+[[redirects]]
+  from = "/discover"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/discover/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/sign-in"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/sign-in/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/sign-up"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/sign-up/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/onboarding"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/likes"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/matches"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/chat/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/profile"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/profile/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/settings"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/upgrade"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/terms"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/privacy"
+  to = "/index.html"
+  status = 200

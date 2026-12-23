@@ -14,7 +14,7 @@ import {
   type ProfilePromptRecord,
   type PublicDeckProfile,
   type SwipeAction,
-} from '../src/shared/domain';
+} from '../src/shared/domain.ts';
 
 export interface SupabaseEnv {
   url: string;
